@@ -68,44 +68,80 @@ ferry doctor --test # ยิงข้อความทดสอบเข้า�
 
 ## ติดตั้ง
 
-### ทางที่ 1 — โหลด binary (แนะนำ)
-
-> **โหลดด้วย `curl` ไม่ใช่ browser** — ไฟล์ที่ browser โหลดมาจะถูกติดป้ายว่ามาจากอินเทอร์เน็ต
-> แล้วเจอ SmartScreen เตือน (Windows) หรือ Gatekeeper บล็อก (macOS) ส่วน `curl` ไม่ติดป้ายให้
-
-**Windows (PowerShell)**
+**Windows** — PowerShell
 
 ```powershell
-$dir = "$env:LOCALAPPDATA\Programs\ferry"
-New-Item -ItemType Directory -Force $dir | Out-Null
-curl.exe -L -o "$dir\ferry.exe" https://github.com/Marvel4th/ferry_notify/releases/latest/download/ferry-win32-x64.exe
-[Environment]::SetEnvironmentVariable('PATH', "$env:PATH;$dir", 'User')
-```
-
-**ปิด terminal แล้วเปิดใหม่** (PATH มีผลกับ terminal ที่เปิดหลังตั้งค่า) จากนั้น
-
-```powershell
-ferry --version     # ต้องขึ้น: ferry 1.0.0
+irm https://raw.githubusercontent.com/Marvel4th/ferry_notify/main/install.ps1 | iex
 ```
 
 **Linux / macOS**
 
 ```bash
-mkdir -p ~/.local/bin
-curl -L -o ~/.local/bin/ferry \
-  https://github.com/Marvel4th/ferry_notify/releases/latest/download/ferry-linux-x64
-  # macOS Apple Silicon ใช้ ferry-darwin-arm64
-chmod +x ~/.local/bin/ferry
-ferry --version
+curl -fsSL https://raw.githubusercontent.com/Marvel4th/ferry_notify/main/install.sh | sh
 ```
 
-ถ้า `ferry: command not found` ให้เพิ่ม `~/.local/bin` เข้า PATH ใน `~/.bashrc` หรือ `~/.zshrc`
+installer จะโหลดไฟล์ตาม OS ของคุณ **ตรวจ SHA256 กับ `SHA256SUMS.txt` ของ release เดียวกัน**
+แล้ววางไว้ที่ที่ควรอยู่พร้อมเพิ่มเข้า PATH ให้ — ไม่ต้องใช้สิทธิ์ admin และไม่แตะอะไรนอก user profile ของคุณ
+
+เปิด terminal ใหม่แล้วตรวจ
+
+```
+ferry --version     # ต้องขึ้น: ferry 1.0.0
+```
+
+<details>
+<summary><b>อยากดูก่อนว่า installer จะทำอะไร</b></summary>
+
+```powershell
+# Windows — โหลดมาอ่าน แล้วค่อยรัน
+irm https://raw.githubusercontent.com/Marvel4th/ferry_notify/main/install.ps1 -OutFile install.ps1
+notepad install.ps1
+.\install.ps1 -DryRun    # โชว์แผนโดยไม่ทำอะไรจริง
+.\install.ps1
+```
 
 ```bash
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
+# Linux / macOS
+curl -fsSL -O https://raw.githubusercontent.com/Marvel4th/ferry_notify/main/install.sh
+less install.sh
+FERRY_DRY_RUN=1 sh install.sh   # โชว์แผนโดยไม่ทำอะไรจริง
+sh install.sh
 ```
 
-### ทางที่ 2 — build จาก source
+installer จะ **ปฏิเสธการติดตั้งถ้า SHA256 ไม่ตรง** หรือถ้าไม่มี `SHA256SUMS.txt` ใน release นั้น
+(ข้ามได้ด้วย `-SkipChecksum` / `FERRY_SKIP_CHECKSUM=1` แต่ไม่แนะนำ)
+
+</details>
+
+<details>
+<summary><b>ติดตั้งด้วยมือ ไม่รัน script</b></summary>
+
+โหลดไฟล์ตาม platform จาก [releases](https://github.com/Marvel4th/ferry_notify/releases/latest)
+แล้วให้ตัวมันติดตั้งตัวเอง — ขั้นตอน PATH กับการซ่อม hook อยู่ในคำสั่ง `ferry install` ทั้งหมด
+
+```powershell
+# Windows
+curl.exe -L -o ferry.exe https://github.com/Marvel4th/ferry_notify/releases/latest/download/ferry-win32-x64.exe
+.\ferry.exe install
+```
+
+```bash
+# Linux / macOS
+curl -fsSL -o ferry https://github.com/Marvel4th/ferry_notify/releases/latest/download/ferry-linux-x64
+chmod +x ferry && ./ferry install
+```
+
+> **โหลดด้วย `curl` ไม่ใช่ browser** — ไฟล์ที่ browser โหลดมาจะถูกติดป้ายว่ามาจากอินเทอร์เน็ต
+> แล้วเจอ SmartScreen เตือน (Windows) หรือ Gatekeeper บล็อก (macOS) ส่วน `curl` ไม่ติดป้ายให้
+
+`ferry install` รับ `--dir <path>` เพื่อวางที่อื่น และ `--no-path` เพื่อไม่แตะ PATH
+
+</details>
+
+<details>
+<summary><b>build จาก source</b></summary>
+
+ต้องมี [Bun](https://bun.sh) ก่อน
 
 ```bash
 git clone https://github.com/Marvel4th/ferry_notify.git
@@ -113,24 +149,21 @@ cd ferry_notify
 bun install
 ```
 
-**Windows** — สคริปต์นี้ compile แล้ววางไว้ที่ PATH ให้เลย พร้อมบอกวิธีเพิ่ม PATH ถ้ายังไม่มี
-
 ```powershell
-.\build.ps1
+.\build.ps1          # Windows — compile แล้วติดตั้งให้เลย
+.\build.ps1 -All     # ทั้ง 3 platform + SHA256SUMS.txt สำหรับทำ release
 ```
 
-**Linux / macOS**
-
 ```bash
-bun run build
-cp dist/ferry.exe ~/.local/bin/ferry && chmod +x ~/.local/bin/ferry
+bun run build && ./dist/ferry.exe install   # Linux / macOS
 ```
 
 ไฟล์ที่ได้ประมาณ **113 MB** เพราะฝัง runtime ของ Bun มาในตัว — ราคาของการไม่ต้องลง runtime อะไรเลย
 
+</details>
+
 > ⚠️ **ถ้าเคยรัน `hook install` ตอน dev** (ผ่าน `bun run src/index.ts`) hook จะชี้ไปที่ `bun.exe` กับไฟล์ source
-> หลัง build เสร็จ **ต้องรัน `ferry hook install` ซ้ำจาก binary** เพื่อให้ชี้มาที่ `ferry.exe`
-> ไม่งั้นย้ายหรือลบโฟลเดอร์ source แล้ว hook จะพัง
+> `ferry install` จะตรวจเจอแล้วชี้ path ใหม่ให้อัตโนมัติ — แต่ถ้าติดตั้งด้วยมือโดยไม่ผ่าน `ferry install` ต้อง `ferry hook install` ซ้ำเอง
 
 ---
 
@@ -276,6 +309,8 @@ ferry notify --project deploy "ขึ้น production แล้ว"  # กำ�
 | `ferry channel rm telegram` | ลบ token ออกจากเครื่อง |
 | `ferry config list` | ดูค่าทั้งหมด |
 | `ferry config set <key> <value>` | แก้ค่า |
+| `ferry install` | วางตัวเองที่ที่ควรอยู่ + เพิ่มเข้า PATH + ซ่อม hook ที่ชี้ path เก่า |
+| `ferry uninstall` | ตัดการเชื่อมต่อ → เคลียร์ข้อมูล → ถอนตัวเองออก ([รายละเอียด](#ถอนออก--คำสั่งเดียวจบ)) |
 
 **flags ใช้ได้ทุกคำสั่ง** — `--json` · `-q/--quiet` · `-y/--yes` · `--no-color` · `-h/--help` · `--version`
 
@@ -306,7 +341,7 @@ ferry config set notify.prefixFromCwd false
 | `Forbidden: bot was blocked by the user` | คุณบล็อกบอทไว้ หรือลบแชททิ้ง | เปิดแชทบอทแล้วกด Start ใหม่ |
 | ข้อความมาช้า หรือมาเป็นชุดพร้อมป้าย `[ส่งช้า]` | ตอนนั้นเน็ตหลุด ข้อความไปรออยู่ใน outbox | ปกติ — จะตามมากับข้อความถัดไปเอง · สั่งส่งเดี๋ยวนี้ด้วย `ferry doctor --fix` |
 | `doctor` บอก `มีข้อความค้างส่งไม่ออก N ชิ้น` | ส่งไม่สำเร็จซ้ำ ๆ | `ferry doctor --fix` · ถ้ายังไม่ออกให้เช็ค token กับเน็ต |
-| **hook พังหลังย้าย/ลบโฟลเดอร์ source** | hook ชี้ไปที่ path เดิมที่ไม่มีแล้ว | `ferry hook install` ซ้ำจาก binary ตัวที่ใช้จริง |
+| **hook พังหลังย้าย/ลบโฟลเดอร์ source** | hook ชี้ไปที่ path เดิมที่ไม่มีแล้ว | รัน installer ซ้ำ — `ferry install` ตรวจเจอแล้วชี้ path ใหม่ให้เอง · หรือ `ferry hook install` ซ้ำจาก binary ตัวที่ใช้จริง |
 | ได้ข้อความแต่ไม่มี `[ชื่อโปรเจ็ค]` | `notify.prefixFromCwd` ถูกปิด หรือโฟลเดอร์ไม่ใช่ git repo | `ferry config set notify.prefixFromCwd true` · ไม่ใช่ repo จะใช้ชื่อโฟลเดอร์แทน |
 | Windows เตือน "Windows protected your PC" | ไฟล์ถูกติดป้ายว่าโหลดจากอินเทอร์เน็ต | More info → Run anyway · เลี่ยงได้ตั้งแต่ต้นด้วยการโหลดผ่าน `curl` |
 | macOS ขึ้น "cannot be opened" | quarantine attribute | `xattr -d com.apple.quarantine ~/.local/bin/ferry` |
@@ -364,17 +399,49 @@ Windows: %APPDATA%\ferry\        Linux / macOS: ~/.config/ferry/
 
 ไม่มี auto-update — เครื่องมือที่ถือ token และฝัง hook อยู่ใน Claude Code ไม่ควรเปลี่ยนตัวเองเงียบ ๆ
 
-`ferry doctor` จะบอกถ้ามีเวอร์ชันใหม่ แล้วคุณโหลดทับไฟล์เดิมเอง (config กับ token ไม่หาย)
+`ferry doctor` จะบอกถ้ามีเวอร์ชันใหม่ แล้วรัน installer ซ้ำได้เลย (config กับ token ไม่หาย)
 
-### ถอนออก — ลำดับสำคัญ
-
-```bash
-ferry hook uninstall       # ก่อนอื่นเสมอ
-ferry channel rm telegram  # แล้วไป /revoke ที่ @BotFather ด้วย
-# แล้วค่อยลบ binary กับโฟลเดอร์ข้อมูล
+```powershell
+irm https://raw.githubusercontent.com/Marvel4th/ferry_notify/main/install.ps1 | iex
 ```
 
-ลบ binary ทิ้งเฉย ๆ จะทำให้ **hook ค้างใน `settings.json`** แล้ว Claude Code จะพยายามเรียกคำสั่งที่ไม่มีอยู่ทุกครั้งที่ทำงานจบ
+### ถอนออก — คำสั่งเดียวจบ
+
+```bash
+ferry uninstall
+```
+
+จะทำตามลำดับนี้ และ**บอกให้ครบก่อนลงมือ**
+
+| # | ทำอะไร |
+|---|---|
+| 1 | ส่งข้อความที่ยังค้างใน outbox ออกให้หมดก่อน |
+| 2 | แจ้งเข้าแชทว่ากำลังถอน ferry ออกจากเครื่องนี้ |
+| 3 | ถอน hook ออกจาก Claude Code (ไม่แตะ hook ของคนอื่น) |
+| 4 | **ตัดการเชื่อมต่อ** — ลบ bot token ออกจากเครื่อง |
+| 5 | **เคลียร์ข้อมูลทั้งหมด** — config, secrets, outbox, log |
+| 6 | เอาออกจาก PATH แล้วลบตัวโปรแกรม |
+
+ต้องพิมพ์คำว่า `uninstall` เพื่อยืนยัน (`-y` ข้ามไม่ได้ ต้อง `--force` ถ้ารันจาก script)
+
+| flag | ผล |
+|---|---|
+| `--dry-run` | โชว์แผนอย่างเดียว ไม่ทำอะไรจริง |
+| `--keep-config` | เก็บ `config.json` ไว้ แต่ **token ถูกลบเสมอ** |
+| `--keep-binary` | ไม่ลบไฟล์ ไม่แตะ PATH |
+| `--force` | ข้ามการยืนยัน |
+
+**สองอย่างที่ตั้งใจให้เป็นแบบนี้**
+
+- **ถอน hook ก่อนลบไฟล์เสมอ** — ถ้าถอน hook ไม่สำเร็จ (เช่น `settings.json` พัง) ferry จะ**หยุดทันทีและไม่ลบอะไรต่อ**
+  เพราะลบตัวเองทิ้งตอนที่ hook ยังค้างอยู่ = Claude Code จะเรียกคำสั่งที่ไม่มีอยู่ทุกครั้งที่ทำงานจบ
+- **`--keep-config` ก็ยังลบ token** — ทิ้ง token ไว้บนเครื่องที่ถอนโปรแกรมออกแล้วคือกรณีที่แย่ที่สุด
+
+> ⚠️ **ขั้นสุดท้ายที่ ferry ทำแทนไม่ได้** — ไป revoke token ที่ `@BotFather` → `/mybots` → เลือกบอท → API Token → Revoke
+> token ที่ยังไม่ revoke ยังใช้ส่งข้อความในนามบอทได้อยู่ แม้จะลบออกจากเครื่องแล้ว
+
+ถ้าลง ferry ผ่าน package manager ทีหลัง (npm / winget) `ferry uninstall` จะตรวจเจอว่าไม่ได้เป็นเจ้าของไฟล์
+แล้ว**ข้ามขั้นที่ 6 ให้เอง** — ถอนไฟล์ด้วยเครื่องมือนั้นแทน
 
 ---
 

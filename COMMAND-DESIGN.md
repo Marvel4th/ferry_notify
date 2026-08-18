@@ -702,18 +702,42 @@ gh release create v0.1.0 dist/* --notes-file CHANGELOG.md
 ไม่ต้องมี CI ตั้งแต่ต้น — cross-compile ได้จากเครื่อง Windows เครื่องเดียว
 ชื่อ asset ต้องเป็นรูปแบบ `ferry-<os>-<arch>` คงที่ เพื่อให้เขียน install script ประกอบ URL ได้ทีหลัง และแนบ `SHA256SUMS.txt` ไว้ด้วย
 
-### ติดตั้ง
+### ติดตั้ง — คำสั่งเดียว
 
-| OS | วาง binary ที่ | หมายเหตุ |
+```powershell
+irm https://raw.githubusercontent.com/<user>/ferry_notify/main/install.ps1 | iex   # Windows
+```
+```bash
+curl -fsSL https://raw.githubusercontent.com/<user>/ferry_notify/main/install.sh | sh   # Linux / macOS
+```
+
+**แบ่งสองชั้น: script บาง — ตรรกะอยู่ใน binary**
+
+| ชั้น | รับผิดชอบอะไร | ทำไม |
 |---|---|---|
-| Windows | `%LOCALAPPDATA%\Programs\ferry\ferry.exe` แล้วเพิ่มโฟลเดอร์เข้า PATH | SmartScreen เตือนครั้งแรก — More info → Run anyway |
-| Linux | `~/.local/bin/ferry` + `chmod +x` | — |
-| macOS | `~/.local/bin/ferry` + `chmod +x` | Gatekeeper บล็อกถ้าโหลดผ่าน browser |
+| `install.ps1` / `install.sh` | ดู OS+arch → โหลด asset → **ตรวจ SHA256** → เรียก `ferry install` | ~100 บรรทัดต่อ platform เท่านั้น |
+| `ferry install` | วางไฟล์ · แก้ PATH · **ซ่อม hook ที่ชี้ path เก่า** | เขียนครั้งเดียวใช้ได้ 3 platform · typecheck ได้ · ทดสอบได้ |
 
-> 🎯 **โหลดด้วย `gh release download` หรือ `curl` ไม่ใช่ browser**
-> ไฟล์ที่ browser โหลดมาจะถูกติดป้าย (Zone.Identifier บน Windows, `com.apple.quarantine` บน macOS)
-> แต่ `curl` กับ `gh` ไม่ติดป้ายให้ → **ไม่ต้องพิมพ์ `xattr -d` และไม่เจอ SmartScreen prompt แบบไฟล์ที่โหลดมา**
-> ประหยัดค่า code signing cert (Apple ~$99/ปี, Windows EV ~$200–400/ปี) ไปได้ทั้งหมดสำหรับการใช้เองและแจกในทีม
+ถ้ายัดตรรกะทั้งหมดลง shell script จะต้องเขียนสองภาษา แล้ว logic เดียวกันจะเพี้ยนคนละทางเมื่อแก้ทีหลัง
+
+| ที่อยู่มาตรฐาน | |
+|---|---|
+| Windows | `%LOCALAPPDATA%\Programs\ferry\ferry.exe` |
+| Linux / macOS | `~/.local/bin/ferry` |
+
+### สิ่งที่ทำให้ installer ปลอดภัยพอ
+
+| ทำ | กันอะไร |
+|---|---|
+| **ตรวจ SHA256 กับ `SHA256SUMS.txt` ของ release เดียวกัน** — ไม่ตรงคือปฏิเสธติดตั้ง | ไฟล์โหลดไม่ครบ / เพี้ยนระหว่างทาง · ไม่มีไฟล์ checksum ก็ปฏิเสธเช่นกัน (ข้ามได้ด้วย flag แต่ต้องสั่งเอง) |
+| **ไม่ขอสิทธิ์ admin** เขียนลง user-space เท่านั้น | ความเสียหายจำกัดอยู่ในขอบเขต user |
+| **โหลดด้วย `curl` / `irm` ไม่ใช่ browser** | ไฟล์ไม่ถูกติดป้าย Zone.Identifier / `com.apple.quarantine` → ไม่เจอ SmartScreen prompt และไม่ต้อง `xattr -d` · ประหยัดค่า cert (Apple ~$99/ปี, Windows EV ~$200–400/ปี) |
+| **พิมพ์แผนก่อนลงมือ + มี `-DryRun`** | อ่านได้ว่าจะแตะอะไรก่อนยอมให้ทำ |
+| README มีทางติดตั้งด้วยมือคู่ไว้เสมอ | คนที่ไม่ยอม pipe เข้า shell ก็ยังลงได้ |
+
+> **`| iex` ไม่ได้เสี่ยงกว่าการรัน binary ที่โหลดมาจากที่เดียวกัน** — สิ่งที่ทำต่อจากติดตั้งคือรัน binary
+> ที่ตรวจด้วยตาไม่ได้อยู่แล้ว ถ้าไม่ไว้ใจต้นทาง การรัน binary ก็จบเห่เท่ากัน
+> ความปลอดภัยของ *ช่องทางติดตั้ง* จะมีน้ำหนักจริงตอนที่ **คนอื่นเป็นคนติดตั้ง** — ตอนนั้นค่อยย้ายไป npm หรือ winget
 
 ### อัปเดต
 
@@ -727,19 +751,40 @@ gh release create v0.1.0 dist/* --notes-file CHANGELOG.md
 | `jobs.db` | schema migration ใน transaction — ประวัติต้องไม่หาย (เริ่มมีของจริงตั้งแต่ Phase 3) |
 | `claude` CLI | `doctor` เช็คว่าเวอร์ชัน Claude Code ที่ติดตั้งยังเข้ากับที่ ferry คาดไว้ — ถ้าสัญญาของ hook เปลี่ยน ferry จะเพี้ยนแบบเงียบ ๆ |
 
-### ถอนออก — ลำดับสำคัญ
+### ถอนออก — `ferry uninstall` คำสั่งเดียว
 
-ferry แตะของนอกตัวเอง 3 ที่ ถอนผิดลำดับแล้วเหลือขยะ
+ferry แตะของนอกตัวเอง 3 ที่ (hook ใน `settings.json`, token, ตัวไฟล์เอง) ถอนผิดลำดับแล้วเหลือขยะ
+จึงรวมเป็นคำสั่งเดียวที่ทำตามลำดับถูกต้องให้ และ **บอกแผนให้ครบก่อนลงมือ** ไม่ใช่ทำแล้วค่อยเล่า
 
-```bash
-ferry stop                 # ถ้ามี daemon (Phase 3+)
-ferry hook uninstall       # ถอนแค่ hook ที่ ferry ใส่ ไม่แตะของคนอื่น
-ferry service uninstall    # ถ้าติดตั้งไว้ (Phase 4)
-ferry channel rm telegram  # ลบ token + บอกวิธี revoke ที่ @BotFather
-# แล้วค่อยลบ binary กับโฟลเดอร์ข้อมูล
-```
+| # | ขั้น | ทำไมต้องอยู่ตำแหน่งนี้ |
+|---|---|---|
+| 1 | ส่งของค้างใน outbox ออกให้หมด | ต้องทำก่อนตัด token ไม่งั้นข้อความหายเปล่า |
+| 2 | แจ้งเข้าแชทว่ากำลังถอนออกจากเครื่องนี้ | โอกาสสุดท้ายก่อน token หาย และเป็นสัญญาณให้เจ้าของถ้าไม่ได้สั่งเอง |
+| 3 | **ถอน hook** | ต้องก่อนลบไฟล์เสมอ |
+| 4 | ตัดการเชื่อมต่อ — ลบ token | |
+| 5 | เคลียร์ข้อมูลทั้งหมด (config, secrets, outbox, log) | |
+| 6 | เอาออกจาก PATH แล้วลบตัวโปรแกรม | |
 
-การลบ binary ทิ้งเฉย ๆ จะทำให้ **hook ค้างอยู่ใน `settings.json`** แล้ว Claude Code จะพยายามเรียกคำสั่งที่ไม่มีอยู่ทุกครั้งที่ทำงานจบ
+**กฎที่สำคัญที่สุด: ถอน hook ไม่สำเร็จ = หยุดทันที ไม่ลบอะไรต่อ**
+ถ้าลบ binary ทิ้งตอนที่ hook ยังค้างอยู่ Claude Code จะเรียกคำสั่งที่ไม่มีอยู่ทุกครั้งที่ทำงานจบ
+ซึ่งแย่กว่าการถอนไม่สำเร็จเสียอีก เพราะไปพังงานที่ผู้ใช้กำลังทำอยู่
+
+| flag | ผล |
+|---|---|
+| `--dry-run` | โชว์แผนอย่างเดียว |
+| `--keep-config` | เก็บ `config.json` — แต่ **token ถูกลบเสมอ** ไม่มีทางเลือก |
+| `--keep-binary` | ไม่ลบไฟล์ ไม่แตะ PATH |
+| `--force` | ข้ามการยืนยัน |
+
+**ยืนยันด้วยการพิมพ์คำว่า `uninstall` ไม่ใช่กด `y`** และ `-y` ข้ามไม่ได้ — ต้อง `--force` เท่านั้น
+เพราะย้อนกลับไม่ได้และลบ token ทิ้ง
+
+**ตรวจว่าเป็นเจ้าของไฟล์หรือเปล่าก่อนลบ** — ถ้า binary ไม่ได้อยู่ที่ที่ installer วางไว้
+(เช่นวันหนึ่งย้ายไปลงผ่าน npm หรือ winget) ให้ข้ามขั้นที่ 6 แล้วบอกให้ถอนด้วยเครื่องมือนั้นแทน
+ลบไฟล์ที่ package manager เป็นเจ้าของจะทำให้ระบบของมันเพี้ยน
+
+> ขั้นที่ ferry ทำแทนไม่ได้: **revoke token ที่ `@BotFather`** — token ที่ยังไม่ revoke
+> ยังใช้ส่งข้อความในนามบอทได้อยู่แม้ลบออกจากเครื่องแล้ว ต้องบอกผู้ใช้ทุกครั้ง
 
 ### ที่ต้องยอมรับจากการเลือก GitHub Releases
 
@@ -747,7 +792,7 @@ ferry channel rm telegram  # ลบ token + บอกวิธี revoke ที�
 |---|---|
 | ขนาดไฟล์ | **~113 MB ต่อ platform** (วัดจาก v1.0.0 ด้วย `--minify`) เพราะ Bun ฝัง runtime มา — ราคาของ "ไม่ต้องลง runtime อะไรเลย" |
 | PATH | ต้องตั้งเอง ครั้งเดียว |
-| ไม่มี `npm uninstall -g` ให้ใช้ | จึงต้องมี `ferry uninstall` ในเฟสที่ 2 ไม่ใช่ Phase 4 |
+| ไม่มี `npm uninstall -g` ให้ใช้ | จึงต้องมี `ferry uninstall` ตั้งแต่ Phase 1 |
 | ชื่อ `ferry` บน npm ถูกจองแล้ว | ไม่กระทบ เพราะไม่ได้ publish ที่ npm — ถ้าวันหนึ่งจะไป ใช้ scoped name (`@you/ferry`) แล้วชื่อคำสั่งยังเป็น `ferry` ได้เหมือนเดิม |
 
 ---
@@ -834,12 +879,13 @@ Windows: %APPDATA%\ferry\        Linux: ~/.config/ferry/
 ### Phase 1 — แจ้งเตือนขาออกเท่านั้น · ไม่มี daemon
 
 ```
-CLI (8)
+CLI (10)
   init  doctor
   channel add / list / rm
   notify
   hook install / uninstall
   config list / set
+  install  uninstall
 ```
 
 **พฤติกรรมที่นับเป็น Phase 1 ไม่ใช่ของแถม:**
@@ -867,7 +913,7 @@ CLI (8)
 + perm allow|ask|deny add / rm,  perm list,  perm test,  perm preset
 + approve  deny           + jobs.db (job source: local)
 + ปุ่ม 4 ตัวในแชท + กฎ 4 ข้อของปุ่ม "ตลอด"
-+ notify --file           + ferry uninstall
++ notify --file
 ```
 
 - `hold` **ใช้กับ Flow B ไม่ได้** — hook มี timeout ของตัวเอง ต้องตั้งให้ยาวขึ้นตอน `hook install` และรอได้แค่ในกรอบนั้น
@@ -902,7 +948,7 @@ service install / uninstall    --profile    status --watch
 doctor --fix    config export / import    Telegram Topics (1 topic ต่อ project)
 ```
 
-**Phase 1 = 8 คำสั่ง** ใช้ได้จริงตั้งแต่สัปดาห์แรก · ปลายทางรวมทุกเฟส ≈ 30 CLI + 9 ในแชท
+**Phase 1 = 10 คำสั่ง** ใช้ได้จริงตั้งแต่สัปดาห์แรก · ปลายทางรวมทุกเฟส ≈ 30 CLI + 9 ในแชท
 
 ---
 

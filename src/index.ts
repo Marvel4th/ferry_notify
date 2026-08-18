@@ -15,6 +15,7 @@ import { channelAdd, channelList, channelRm } from "./commands/channel.ts";
 import { notify } from "./commands/notify.ts";
 import { hookInstall, hookUninstall } from "./commands/hook.ts";
 import { configList, configSet } from "./commands/config.ts";
+import { install, uninstall } from "./commands/install.ts";
 import { logLine } from "./log.ts";
 
 /* ------------------------------ exit codes ------------------------------ */
@@ -33,6 +34,8 @@ ferry ${VERSION} — แจ้งเตือนงาน Claude Code เข้�
   ferry channel rm telegram         ลบ token ออกจากเครื่อง
   ferry config list                 ดูค่าทั้งหมด (token ปิดบัง)
   ferry config set <key> <value>    แก้ค่า
+  ferry install                     วางตัวเองที่ที่ควรอยู่ + เพิ่มเข้า PATH
+  ferry uninstall                   ตัดการเชื่อมต่อ → เคลียร์ข้อมูล → ถอนตัวเองออก
 
 flags ที่ใช้ได้ทุกคำสั่ง
   --json          output เป็น JSON
@@ -51,7 +54,7 @@ type Parsed = {
   values: Map<string, string>;
 };
 
-const FLAGS_WITH_VALUE = new Set(["--scope", "--project", "--config"]);
+const FLAGS_WITH_VALUE = new Set(["--scope", "--project", "--config", "--dir"]);
 
 function parse(argv: string[]): Parsed {
   const positional: string[] = [];
@@ -159,6 +162,22 @@ async function run(argv: string[]): Promise<number> {
       ui.errLine(`ferry: ไม่รู้จัก "config ${sub}" — มี list, set`);
       return 2;
     }
+
+    case "install":
+      return install({
+        dir: values.get("--dir"),
+        noPath: flags.has("--no-path"),
+        dryRun: flags.has("--dry-run"),
+      });
+
+    case "uninstall":
+      return uninstall({
+        keepConfig: flags.has("--keep-config"),
+        keepBinary: flags.has("--keep-binary"),
+        // -y ข้ามไม่ได้ ต้อง --force เพราะย้อนกลับไม่ได้
+        force: flags.has("--force"),
+        dryRun: flags.has("--dry-run"),
+      });
 
     default:
       ui.errLine(`ferry: ไม่รู้จักคำสั่ง "${cmd}"`);
