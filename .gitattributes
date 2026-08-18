@@ -1,0 +1,11 @@
+* text=auto
+
+# shell script ต้องเป็น LF เสมอ ไม่งั้น #!/bin/sh\r ทำให้รันบน Linux ไม่ได้
+*.sh    text eol=lf
+install.sh text eol=lf
+
+# PowerShell อยู่บน Windows เป็นหลัก
+*.ps1   text eol=crlf
+
+# ไฟล์ binary ห้ามแตะ
+*.exe   binary
